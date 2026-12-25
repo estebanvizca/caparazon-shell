@@ -2839,6 +2839,15 @@ Flickable {
                                 }
                             }
                         }
+
+                        CompactToggle {
+                            visible: root.configuring !== "dock"
+                            Layout.fillWidth: true
+                            label: "Reloj 24 h"
+                            description: "Mostrar la hora en formato de 24 horas"
+                            value: ShellLayout.clock24h
+                            onToggled: ShellLayout.setClock24h(!ShellLayout.clock24h)
+                        }
                     }
                 }
             }

@@ -51,6 +51,8 @@ Item {
             return;
         root.barDockMaxApps = wanted;
     }
+    // Formato del reloj en la barra: false = 12 h (AM/PM), true = 24 h.
+    property bool clock24h: false
 
     // ── Estilos visuales de la shell ─────────────────────────────────────
     // Forma del caparazón. El filo de énfasis ya no vive en la forma: es un
@@ -525,6 +527,13 @@ Item {
         root.barAnchored = value;
     }
 
+    function setClock24h(value) {
+        const target = value === true;
+        if (root.clock24h === target)
+            return;
+        root.clock24h = target;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -614,6 +623,7 @@ Item {
     onBarAnchoredChanged: if (!root.syncing) root.save()
     onBarDockActiveChanged: if (!root.syncing) root.save()
     onBarDockMaxAppsChanged: if (!root.syncing) root.save()
+    onClock24hChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onBarFullWidthGapChanged: if (!root.syncing) root.save()
@@ -647,6 +657,7 @@ Item {
                 + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
                 + ",\"barDockActive\":" + (root.barDockActive ? "true" : "false")
                 + ",\"barDockMaxApps\":" + root.barDockMaxApps
+                + ",\"clock24h\":" + (root.clock24h ? "true" : "false")
                 + ",\"barWidth\":" + root.barWidth
                 + ",\"barFullWidthGap\":" + root.barFullWidthGap
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
@@ -700,6 +711,7 @@ Item {
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
                 + "\"barDockActive\":false,\"barDockMaxApps\":0,"
+                + "\"clock24h\":false,"
                 + "\"barWidth\":0.88,\"barFullWidthGap\":0,"
                 + "\"mareaActive\":false,"
                 + "\"mareaEffect\":\"ola\","
@@ -740,6 +752,7 @@ Item {
             property bool barAnchored: true
             property bool barDockActive: false
             property int barDockMaxApps: 0
+            property bool clock24h: false
             property real barWidth: 0.88
             property int barFullWidthGap: 0
             property bool mareaActive: false
@@ -786,6 +799,7 @@ Item {
             root.barDockMaxApps =
                 root.barDockMaxAppsOptions.indexOf(adapter.barDockMaxApps) >= 0
                     ? adapter.barDockMaxApps : 0;
+            root.clock24h = adapter.clock24h === true;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;
