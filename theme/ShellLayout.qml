@@ -27,6 +27,8 @@ Item {
     property bool barAnchored: true
     // Formato del reloj en la barra: false = 12 h (AM/PM), true = 24 h.
     property bool clock24h: false
+    // Globos de sensores en la barra: true = mini gráficas, false = texto plano.
+    property bool sensorTooltipGraphs: true
 
     // ── Modo Marea ───────────────────────────────────────────────────────
     // Barra arriba a todo el ancho, anclada (nunca dinámica) y el
@@ -224,6 +226,13 @@ Item {
         root.clock24h = target;
     }
 
+    function setSensorTooltipGraphs(value) {
+        const target = value === true;
+        if (root.sensorTooltipGraphs === target)
+            return;
+        root.sensorTooltipGraphs = target;
+    }
+
     function setBarOnPrimary(value) {
         if (root.barOnPrimary === value)
             return;
@@ -285,6 +294,7 @@ Item {
     onBarPositionChanged: if (!root.syncing) root.save()
     onBarAnchoredChanged: if (!root.syncing) root.save()
     onClock24hChanged: if (!root.syncing) root.save()
+    onSensorTooltipGraphsChanged: if (!root.syncing) root.save()
     onDockPositionChanged: if (!root.syncing) root.save()
     onBarWidthChanged: if (!root.syncing) root.save()
     onMareaActiveChanged: if (!root.syncing) root.save()
@@ -305,6 +315,7 @@ Item {
                 + ",\"dockPosition\":\"" + root.dockPosition + "\""
                 + ",\"barAnchored\":" + (root.barAnchored ? "true" : "false")
                 + ",\"clock24h\":" + (root.clock24h ? "true" : "false")
+                + ",\"sensorTooltipGraphs\":" + (root.sensorTooltipGraphs ? "true" : "false")
                 + ",\"barWidth\":" + root.barWidth
                 + ",\"mareaActive\":" + (root.mareaActive ? "true" : "false")
                 + ",\"mareaEffect\":\"" + root.mareaEffect + "\""
@@ -343,6 +354,7 @@ Item {
                 + "\"dockPrimary\":true,\"dockSecondary\":true,"
                 + "\"barPosition\":\"top\",\"dockPosition\":\"bottom\","
                 + "\"clock24h\":false,"
+                + "\"sensorTooltipGraphs\":true,"
                 + "\"barWidth\":0.88,\"mareaActive\":false,"
                 + "\"mareaEffect\":\"ola\","
                 + "\"savedBarPosition\":\"top\",\"savedDockPosition\":\"bottom\","
@@ -376,6 +388,7 @@ Item {
             // false = barra dinámica (se oculta y sale al borde).
             property bool barAnchored: true
             property bool clock24h: false
+            property bool sensorTooltipGraphs: true
             property real barWidth: 0.88
             property bool mareaActive: false
             property string mareaEffect: "ola"
@@ -404,6 +417,7 @@ Item {
                 ? adapter.dockPosition : "bottom";
             root.barAnchored = adapter.barAnchored !== false;
             root.clock24h = adapter.clock24h === true;
+            root.sensorTooltipGraphs = adapter.sensorTooltipGraphs !== false;
             root.barWidth = (typeof adapter.barWidth === "number"
                 && adapter.barWidth >= 0.4 && adapter.barWidth <= 1.0)
                 ? adapter.barWidth : 0.88;

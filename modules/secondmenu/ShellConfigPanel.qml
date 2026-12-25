@@ -1039,13 +1039,26 @@ Flickable {
                             }
                         }
 
-                        CompactToggle {
+                        RowLayout {
                             visible: root.configuring === "bar"
                             Layout.fillWidth: true
-                            label: "Reloj 24 h"
-                            description: "Mostrar la hora en formato de 24 horas"
-                            value: ShellLayout.clock24h
-                            onToggled: ShellLayout.setClock24h(!ShellLayout.clock24h)
+                            spacing: 8
+
+                            CompactToggle {
+                                Layout.fillWidth: true
+                                label: "Reloj 24 h"
+                                description: "Mostrar la hora en formato de 24 horas"
+                                value: ShellLayout.clock24h
+                                onToggled: ShellLayout.setClock24h(!ShellLayout.clock24h)
+                            }
+
+                            CompactToggle {
+                                Layout.fillWidth: true
+                                label: "Gráficas"
+                                description: "Mostrar mini gráficas en los globos de sensores"
+                                value: ShellLayout.sensorTooltipGraphs
+                                onToggled: ShellLayout.setSensorTooltipGraphs(!ShellLayout.sensorTooltipGraphs)
+                            }
                         }
                     }
                 }
