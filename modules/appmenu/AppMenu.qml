@@ -2425,10 +2425,12 @@ PanelWindow {
                                             entry: modelData
                                             selected: recentTile.hovered
                                             dimmed: root.isHidden(modelData)
+                                            pinned: root.isPinned(modelData)
                                             onActivated: root.launchEntry(modelData)
                                             onHoverEntered: root.recentHovered = true
                                             onHoverExited: root.recentHovered = false
                                             onContextRequested: root.openTileMenu(modelData, recentCell)
+                                            onPinToggled: root.togglePin(modelData)
                                         }
                                     }
                                 }
@@ -2539,10 +2541,12 @@ PanelWindow {
                                 selected: root.safeIndex === index
                                     && !root.recentHovered
                                 dimmed: root.isHidden(modelData)
+                                pinned: root.isPinned(modelData)
                                 onActivated: root.launchEntry(modelData)
                                 onHoverEntered: root.noteHover(index)
                                 onHoverExited: root.noteHoverExit(index)
                                 onContextRequested: root.openTileMenu(modelData, gridCell)
+                                onPinToggled: root.togglePin(modelData)
                             }
                         }
 
@@ -2837,7 +2841,7 @@ PanelWindow {
 
                                     PillButton {
                                         label: root.isPinned(appDetail.entry)
-                                            ? "Desanclar" : "Anclar"
+                                            ? "Quitar del dock" : "Anclar al dock"
                                         icon: root.isPinned(appDetail.entry)
                                             ? "non-starred" : "starred"
                                         enabled: appDetail.entry !== null
@@ -3638,7 +3642,7 @@ PanelWindow {
 
                         TileMenuRow {
                             label: root.isPinned(root.tileMenuEntry)
-                                ? "Desanclar" : "Anclar"
+                                ? "Quitar del dock" : "Anclar al dock"
                             icon: root.isPinned(root.tileMenuEntry)
                                 ? "non-starred" : "starred"
                             onActivated: {
