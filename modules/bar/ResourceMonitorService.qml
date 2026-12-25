@@ -11,6 +11,7 @@ Item {
     property int cpu: 0
     property int ram: 0
     property int gpu: 0
+    property int gpuTemperature: 0
     property int swap: 0
     property int network: 0
     property real networkRxBytes: 0
@@ -203,10 +204,12 @@ Item {
                 root.temperature = Math.max(0, Math.round(Number(fields[6]) || 0));
                 root.networkRxBytes = Math.max(0, Number(fields[7]) || 0);
                 root.networkTxBytes = Math.max(0, Number(fields[8]) || 0);
+                root.gpuTemperature = Math.max(0, Math.round(Number(fields[9]) || 0));
                 root.pushSample([
                     root.cpu, root.ram, root.gpu,
                     root.swap, root.network, root.temperature,
-                    root.diskUsage, root.networkRxBytes, root.networkTxBytes]);
+                    root.diskUsage, root.networkRxBytes, root.networkTxBytes,
+                    root.gpuTemperature]);
             }
         }
     }

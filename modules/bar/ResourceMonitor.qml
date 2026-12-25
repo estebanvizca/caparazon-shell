@@ -91,6 +91,10 @@ Item {
             graphKind: "line"
             sampleColumn: 2
             graphSamples: root.resources ? root.resources.samples : []
+            secondaryText: root.resources && root.resources.gpuTemperature > 0
+                ? (root.resources.gpuTemperature + "°C") : ""
+            customTipText: root.resources && root.resources.gpuTemperature > 0
+                ? ("GPU " + root.gpu + "% · " + root.resources.gpuTemperature + "°C") : ""
             visible: !root.isHidden("gpu")
             iconSource: IconResolver.firstOf([
                 "video-card", "indicator-sensors-gpu", "video-display", "computer"])

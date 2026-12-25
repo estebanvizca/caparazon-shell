@@ -31,9 +31,10 @@ def test_the_sampler_emits_seven_fields() -> None:
     # Al agotarse el tiempo, TimeoutExpired guarda bytes aunque se pida texto.
     first = stdout.decode().strip().splitlines()[0]
     fields = first.split()
-    assert len(fields) == 9
+    assert len(fields) == 10
     assert fields[2].isdigit()
     assert fields[5] in {"performance", "balanced", "power-saver"}
     assert fields[6].isdigit()
     assert fields[7].isdigit()
     assert fields[8].isdigit()
+    assert fields[9].isdigit()
