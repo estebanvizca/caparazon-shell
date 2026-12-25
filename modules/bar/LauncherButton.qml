@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 import "../../components"
 
@@ -54,5 +55,12 @@ Item {
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: "Aplicaciones"
+        hovered: hover.hovered
+        placement: ShellLayout.effectiveBarPosition
     }
 }

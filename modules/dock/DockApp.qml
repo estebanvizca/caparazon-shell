@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Effects
+import "../../components"
 import "../../theme"
 import "../../components"
 import "../icons"
@@ -19,6 +20,7 @@ Item {
     // Tamaño del icono: la tira de la Barra dock lo encoge con la celda
     // (36 -> 24, 32 -> 22, 28 -> 20) antes de esconder apps.
     property int iconSize: 24
+    property bool suppressTooltip: false
 
     readonly property bool atTop: placement === "top"
     readonly property bool atLeft: placement === "left"
@@ -207,6 +209,15 @@ function iconSourceFromCandidates() {
             }
             root.activated(mouse.button === Qt.MiddleButton);
         }
+    }
+
+    IconTooltip {
+        targetItem: root
+        text: root.app && root.app.name ? String(root.app.name) : ""
+        hovered: hover.hovered
+        suppressed: root.suppressTooltip
+        placement: root.placement
+        edgeOffset: 0
     }
 
     HoverHandler {

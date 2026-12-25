@@ -51,4 +51,11 @@ HoverChip {
         cursorShape: Qt.PointingHandCursor
         onClicked: root.activated()
     }
+
+    IconTooltip {
+        targetItem: root
+        text: "Menú de sesión"
+        hovered: powerHover.hovered
+        placement: ShellLayout.effectiveBarPosition
+    }
 }

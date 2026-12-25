@@ -346,6 +346,7 @@ PanelWindow {
                     instanceCount: dock.countFor(modelData)
                     focused: dock.isFocused(modelData)
                     placement: dock.position
+                    suppressTooltip: appMenu.opened
                     onActivated: function(newInstance) {
                         appMenu.close();
                         dock.launch(modelData, newInstance);
@@ -368,6 +369,7 @@ PanelWindow {
                     instanceCount: dock.countFor(modelData)
                     focused: dock.isFocused(modelData)
                     placement: dock.position
+                    suppressTooltip: appMenu.opened
                     onActivated: function(newInstance) {
                         appMenu.close();
                         dock.launch(modelData, newInstance);
