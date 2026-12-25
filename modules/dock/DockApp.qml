@@ -32,8 +32,11 @@ Item {
 
     property bool dragging: false
     property bool wasDragged: false
+    property bool pressed: false
     property real dragStartAxis: 0
     property real dragOffset: 0
+    property real clickScale: 1.0
+    property real clickHop: 0.0
 
     signal activated(bool newInstance)
     signal menuRequested(var anchorItem)
@@ -95,12 +98,18 @@ function iconSourceFromCandidates() {
         anchors.centerIn: parent
         implicitSize: 24
         transformOrigin: Item.Center
-        scale: root.dragging ? 1.12 : (hover.hovered ? 1.07 : 1.0)
+        property real baseScale: root.dragging
+            ? 1.12
+            : (root.pressed ? 0.88 : (hover.hovered ? 1.07 : 1.0))
+        property real hoverLift: hover.hovered && !root.dragging ? -1 : 0
+        scale: baseScale * root.clickScale
         transform: Translate {
-            y: hover.hovered ? -1 : 0
-            Behavior on y {
-                NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
-            }
+            x: root.side
+                ? (root.atLeft ? root.clickHop : -root.clickHop)
+                : 0
+            y: root.side
+                ? 0
+                : (appIcon.hoverLift + (root.atTop ? root.clickHop : -root.clickHop))
         }
         source: root.iconSource
 
@@ -120,8 +129,52 @@ function iconSourceFromCandidates() {
             }
         }
 
-        Behavior on scale {
+        Behavior on baseScale {
             NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+
+        Behavior on hoverLift {
+            NumberAnimation { duration: Theme.durFast; easing.type: Easing.OutCubic }
+        }
+    }
+
+    // Rebote ligero al pulsar un icono del dock: salta hacia el interior de la
+    // pantalla y vuelve a su sitio sin interferir con el arrastre.
+    SequentialAnimation {
+        id: clickBounce
+
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "clickHop"
+                to: 7
+                duration: 105
+                easing.type: Easing.OutQuad
+            }
+            NumberAnimation {
+                target: root
+                property: "clickScale"
+                to: 1.14
+                duration: 95
+                easing.type: Easing.OutQuad
+            }
+        }
+
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "clickHop"
+                to: 0
+                duration: 210
+                easing.type: Easing.OutBounce
+            }
+            NumberAnimation {
+                target: root
+                property: "clickScale"
+                to: 1.0
+                duration: 165
+                easing.type: Easing.OutCubic
+            }
         }
     }
 
@@ -236,6 +289,8 @@ function iconSourceFromCandidates() {
         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
         onPressed: function(mouse) {
             root.wasDragged = false;
+            if (mouse.button === Qt.LeftButton || mouse.button === Qt.MiddleButton)
+                root.pressed = true;
             if (mouse.button !== Qt.LeftButton || !root.canReorder)
                 return;
             const pt = root.mapToItem(root.parent, mouse.x, mouse.y);
@@ -252,6 +307,10 @@ function iconSourceFromCandidates() {
                 return;
             if (!root.dragging) {
                 root.dragging = true;
+                root.pressed = false;
+                clickBounce.stop();
+                root.clickHop = 0;
+                root.clickScale = 1.0;
                 hoverWobble.stop();
                 resetTilt.start();
                 root.dragStarted();
@@ -264,6 +323,7 @@ function iconSourceFromCandidates() {
             root.dragMoved(target);
         }
         onReleased: function(mouse) {
+            root.pressed = false;
             if (!root.dragging)
                 return;
             const target = Math.max(0, Math.min(root.pinnedCount - 1,
@@ -275,6 +335,7 @@ function iconSourceFromCandidates() {
             root.dragFinished(from, target);
         }
         onCanceled: {
+            root.pressed = false;
             if (!root.dragging)
                 return;
             root.dragging = false;
@@ -291,6 +352,7 @@ function iconSourceFromCandidates() {
                 root.wasDragged = false;
                 return;
             }
+            clickBounce.restart();
             root.activated(mouse.button === Qt.MiddleButton);
         }
     }
