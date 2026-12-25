@@ -60,6 +60,9 @@ Item {
             barAtLeft: root.barAtLeft
             label: "CPU"
             value: root.cpu
+            graphKind: "line"
+            sampleColumn: 0
+            graphSamples: root.resources ? root.resources.samples : []
             visible: !root.isHidden("cpu")
             iconSource: IconResolver.firstOf([
                 "cpu", "indicator-sensors-cpu", "utilities-system-monitor", "computer"])
@@ -71,6 +74,9 @@ Item {
             barAtLeft: root.barAtLeft
             label: "RAM"
             value: root.ram
+            graphKind: "line"
+            sampleColumn: 1
+            graphSamples: root.resources ? root.resources.samples : []
             visible: !root.isHidden("ram")
             iconSource: IconResolver.firstOf([
                 "memory", "indicator-sensors-memory", "media-flash", "media-floppy"])
@@ -82,6 +88,9 @@ Item {
             barAtLeft: root.barAtLeft
             label: "GPU"
             value: root.gpu
+            graphKind: "line"
+            sampleColumn: 2
+            graphSamples: root.resources ? root.resources.samples : []
             visible: !root.isHidden("gpu")
             iconSource: IconResolver.firstOf([
                 "video-card", "indicator-sensors-gpu", "video-display", "computer"])
@@ -93,6 +102,9 @@ Item {
             barAtLeft: root.barAtLeft
             label: "Swap"
             value: root.swap
+            graphKind: "line"
+            sampleColumn: 3
+            graphSamples: root.resources ? root.resources.samples : []
             visible: !root.isHidden("swap")
             iconSource: IconResolver.firstOf([
                 "drive-harddisk", "drive-harddisk-solidstate", "media-floppy"])
@@ -104,6 +116,9 @@ Item {
             barAtLeft: root.barAtLeft
             label: "Red"
             value: root.network
+            graphKind: "network"
+            graphSamples: root.resources ? root.resources.samples : []
+            resources: root.resources
             customTipText: root.resources
                 ? ("Red · ↓ " + root.resources.formatRate(root.resources.networkRxBytes)
                     + "  ↑ " + root.resources.formatRate(root.resources.networkTxBytes))
@@ -119,6 +134,9 @@ Item {
             label: "Temp"
             value: root.temperature
             unit: "°C"
+            graphKind: "line"
+            sampleColumn: 5
+            graphSamples: root.resources ? root.resources.samples : []
             visible: !root.isHidden("temp")
             iconSource: IconResolver.firstOf([
                 "temperature", "thermometer", "indicator-sensors-temperature", "weather-clear"])
@@ -130,6 +148,8 @@ Item {
             barAtLeft: root.barAtLeft
             label: "Discos"
             value: root.resources ? root.resources.diskUsage : 0
+            graphKind: "disks"
+            resources: root.resources
             customTipText: root.resources ? root.resources.disksSummaryTip() : ""
             visible: !root.isHidden("disks")
             iconSource: IconResolver.firstOf([
