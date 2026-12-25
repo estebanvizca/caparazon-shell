@@ -116,9 +116,12 @@ Item {
     ]
 
     readonly property var metric: root.metrics[root.selectedIndex]
+    readonly property bool isGpu: root.selectedIndex === 2
     readonly property bool isNetwork: root.selectedIndex === 4
     readonly property bool isThermal: root.selectedIndex === 5
     readonly property bool isDisks: root.selectedIndex === 6
+    readonly property int gpuTemperature: root.resources
+        ? root.resources.gpuTemperature : 0
     readonly property real networkRxBytes: root.resources
         ? root.resources.networkRxBytes : 0
     readonly property real networkTxBytes: root.resources
@@ -538,8 +541,10 @@ Item {
                                 : (root.isNetwork
                                     ? ("↓ " + root.formatRate(root.networkRxBytes)
                                         + "  ·  ↑ " + root.formatRate(root.networkTxBytes))
-                                    : (root.cpuModel.length > 0
-                                        ? root.cpuModel : "Procesador"))
+                                    : (root.isGpu && root.gpuTemperature > 0
+                                        ? ("Temperatura: " + root.gpuTemperature + "°C")
+                                        : (root.cpuModel.length > 0
+                                            ? root.cpuModel : "Procesador")))
                             color: Theme.textDim
                             font.family: Theme.fontUI
                             font.pixelSize: 10

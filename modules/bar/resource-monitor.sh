@@ -10,6 +10,7 @@ prev_tx=
 prev_iface=
 power_profile=balanced
 gpu=0
+gpu_temp=0
 has_nvidia_smi=0
 command -v nvidia-smi >/dev/null 2>&1 && has_nvidia_smi=1
 tick=0
@@ -73,18 +74,39 @@ while true; do
     done
     if [[ -n "$gpu_sysfs" ]]; then
         gpu=$(<"$gpu_sysfs")
+        gpu_temp=0
+        gpu_dev_dir="${gpu_sysfs%/gpu_busy_percent}"
+        for tf in "$gpu_dev_dir"/hwmon/hwmon*/temp1_input; do
+            if [[ -r "$tf" ]]; then
+                read -r gpu_milli < "$tf"
+                [[ "$gpu_milli" =~ ^[0-9]+$ ]] && gpu_temp=$((gpu_milli / 1000))
+                break
+            fi
+        done
     elif (( has_nvidia_smi )); then
         if (( tick % 2 == 1 )); then
-            nvidia_gpu=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null \
-                | head -n 1 | tr -d '[:space:]')
+            nvidia_line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu \
+                --format=csv,noheader,nounits 2>/dev/null | head -n 1)
+            IFS=',' read -r nvidia_gpu nvidia_temp <<< "$nvidia_line"
+            nvidia_gpu="${nvidia_gpu//[[:space:]]/}"
+            nvidia_temp="${nvidia_temp//[[:space:]]/}"
             if [[ "$nvidia_gpu" =~ ^[0-9]+$ ]]; then
                 gpu=$nvidia_gpu
             else
                 gpu=0
             fi
+            if [[ "$nvidia_temp" =~ ^([0-9]+)(\.([0-9]).*)?$ ]]; then
+                gpu_temp="${BASH_REMATCH[1]}"
+                if [[ -n "${BASH_REMATCH[3]}" && "${BASH_REMATCH[3]}" -ge 5 ]]; then
+                    gpu_temp=$((gpu_temp + 1))
+                fi
+            else
+                gpu_temp=0
+            fi
         fi
     else
         gpu=0
+        gpu_temp=0
     fi
 
     # Red: interfaz por defecto en cache (evita llamar a ip/awk cada segundo).
@@ -184,8 +206,8 @@ while true; do
         esac
     done
 
-    printf '%s %s %s %s %s %s %s %s %s\n' \
+    printf '%s %s %s %s %s %s %s %s %s %s\n' \
         "$cpu" "$ram" "$gpu" "$swap" "$net" "$power_profile" "$temp" \
-        "$rx_rate" "$tx_rate"
+        "$rx_rate" "$tx_rate" "$gpu_temp"
     sleep 1
 done

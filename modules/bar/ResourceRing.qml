@@ -32,6 +32,8 @@ Item {
     property string unit: "%"
     // Texto personalizado para el globo (p. ej. bajada y subida de red).
     property string customTipText: ""
+    // Dato secundario opcional en la cabecera de la mini gráfica (p. ej. temp GPU).
+    property string secondaryText: ""
     // Mini gráfica en el globo de ayuda: "line" (curva simple), "network"
     // (bajada/subida) o "disks" (barras por partición). Vacío = sólo texto.
     property string graphKind: ""
@@ -348,15 +350,29 @@ Item {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    Row {
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        text: Math.round(root.value) + root.unit
-                        color: root.progressColor
-                        font.family: Theme.fontUI
-                        font.pixelSize: 12
-                        font.weight: Font.Bold
-                        textFormat: Text.PlainText
+                        spacing: 5
+
+                        Text {
+                            text: Math.round(root.value) + root.unit
+                            color: root.progressColor
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.Bold
+                            textFormat: Text.PlainText
+                        }
+
+                        Text {
+                            visible: root.secondaryText !== ""
+                            text: "· " + root.secondaryText
+                            color: Theme.m3Tertiary
+                            font.family: Theme.fontUI
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                        }
                     }
 
                     Item {
