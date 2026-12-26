@@ -68,3 +68,50 @@ function artCandidates(player) {
     }
     return list;
 }
+
+// Filtra reproductores duplicados de navegadores (p. ej. brave.instance<PID>
+// o chromium.instance<PID>) cuando plasma-browser-integration ya expone ese
+// mismo PID con carátula, artista y xesam:url completos.
+function filterPlayers(players) {
+    const raw = players || [];
+    const bridgedPids = {};
+    for (let i = 0; i < raw.length; ++i) {
+        const p = raw[i];
+        const meta = p && p.metadata ? p.metadata : null;
+        const pid = meta ? meta["kde:pid"] : undefined;
+        if (pid !== undefined && pid !== null && String(pid) !== "")
+            bridgedPids[String(pid)] = true;
+    }
+
+    const out = [];
+    for (let i = 0; i < raw.length; ++i) {
+        const p = raw[i];
+        if (!p)
+            continue;
+        const bus = String(p.dbusName || "");
+        const match = /\.instance(\d+)$/.exec(bus);
+        if (match && bridgedPids[match[1]])
+            continue;
+        out.push(p);
+    }
+    return out;
+}
+
+// Elige el reproductor activo priorizando los que están sonando y traen
+// carátula frente a endpoints duplicados sin metadatos de imagen.
+function pickPlayer(candidates) {
+    const list = candidates || [];
+    for (let i = list.length - 1; i >= 0; --i) {
+        if (list[i] && list[i].isPlaying && artCandidates(list[i]).length > 0)
+            return list[i];
+    }
+    for (let i = list.length - 1; i >= 0; --i) {
+        if (list[i] && list[i].isPlaying)
+            return list[i];
+    }
+    for (let i = list.length - 1; i >= 0; --i) {
+        if (list[i] && artCandidates(list[i]).length > 0)
+            return list[i];
+    }
+    return list.length > 0 ? list[list.length - 1] : null;
+}

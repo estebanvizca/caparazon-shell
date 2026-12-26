@@ -995,18 +995,13 @@ Item {
 
     // ── Carátula del álbum para el fondo de la tarjeta de perfil ─────
     // El reproductor que está sonando; si ninguno, el primero que haya.
-    readonly property var mprisPlayers: Mpris.players && Mpris.players.values
-        ? Mpris.players.values : []
-    readonly property var albumPlayer: {
-        const list = root.mprisPlayers;
-        for (let i = 0; i < list.length; ++i) {
-            if (list[i].isPlaying)
-                return list[i];
-        }
-        return list.length > 0 ? list[0] : null;
-    }
+    readonly property var mprisPlayers: ArtUrls.filterPlayers(
+        Mpris.players && Mpris.players.values ? Mpris.players.values : [])
+    readonly property var albumPlayer: ArtUrls.pickPlayer(root.mprisPlayers)
     readonly property list<string> artCandidates: ArtUrls.artCandidates(root.albumPlayer)
     property int artIndex: 0
+    readonly property string artKey: artCandidates.join("|")
+    onArtKeyChanged: artIndex = 0
     readonly property string albumArt: root.artIndex < root.artCandidates.length
         ? root.artCandidates[root.artIndex]
         : ""

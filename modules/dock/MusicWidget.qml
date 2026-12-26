@@ -30,9 +30,10 @@ Item {
 
     // Reproductores con algo que mostrar: sonando o con una pista cargada.
     readonly property var candidates: {
+        const filtered = ArtUrls.filterPlayers(players);
         const list = [];
-        for (let i = 0; i < players.length; ++i) {
-            const candidate = players[i];
+        for (let i = 0; i < filtered.length; ++i) {
+            const candidate = filtered[i];
             if (candidate && (candidate.isPlaying || candidate.trackTitle !== ""))
                 list.push(candidate);
         }
@@ -45,13 +46,7 @@ Item {
     readonly property var player: {
         if (pinnedPlayer && candidates.indexOf(pinnedPlayer) !== -1)
             return pinnedPlayer;
-        // Automático: el último que está sonando de verdad...
-        for (let i = candidates.length - 1; i >= 0; --i) {
-            if (candidates[i].isPlaying)
-                return candidates[i];
-        }
-        // ...y si no hay reproducción, el último con una pista pausada.
-        return candidates.length > 0 ? candidates[candidates.length - 1] : null;
+        return ArtUrls.pickPlayer(candidates);
     }
 
     // Cambia de reproductor con la rueda: step = 1 siguiente, -1 anterior.

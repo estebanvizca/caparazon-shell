@@ -33,8 +33,9 @@ Item {
     readonly property list<MprisPlayer> players: Mpris.players && Mpris.players.values ? Mpris.players.values : []
     readonly property list<MprisPlayer> candidates: {
         const list = [];
-        for (let i = 0; i < players.length; ++i) {
-            const p = players[i];
+        const filtered = ArtUrls.filterPlayers(players);
+        for (let i = 0; i < filtered.length; ++i) {
+            const p = filtered[i];
             if (p && (p.isPlaying || p.trackTitle !== "")) list.push(p);
         }
         return list;
@@ -50,13 +51,7 @@ Item {
     readonly property MprisPlayer player: {
         if (pinnedPlayer && candidates.indexOf(pinnedPlayer) !== -1)
             return pinnedPlayer;
-        // Automático: el último que está sonando de verdad...
-        for (let i = candidates.length - 1; i >= 0; --i) {
-            if (candidates[i].isPlaying)
-                return candidates[i];
-        }
-        // ...y si no hay reproducción, el último con una pista pausada.
-        return candidates.length > 0 ? candidates[candidates.length - 1] : null;
+        return ArtUrls.pickPlayer(candidates);
     }
 
     // Cambia de reproductor: delta=-1 anterior, +1 siguiente.

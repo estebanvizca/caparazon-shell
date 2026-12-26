@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../theme"
 import "../../components"
+import "../music/ArtUrls.js" as ArtUrls
 
 // Aviso efímero al cambiar de canción. Los reproductores MPRIS no mandan
 // una notificación de escritorio por cada track, así que la barra escucha
@@ -14,17 +15,17 @@ Item {
     // Vertical: sólo la carátula, con el ancho de la barra.
     property bool vertical: false
 
-    readonly property var players: Mpris.players && Mpris.players.values
-        ? Mpris.players.values
-        : []
+    readonly property var players: ArtUrls.filterPlayers(
+        Mpris.players && Mpris.players.values ? Mpris.players.values : [])
 
     readonly property var player: {
-        for (let i = players.length - 1; i >= 0; --i) {
+        const activeList = [];
+        for (let i = 0; i < players.length; ++i) {
             const candidate = players[i];
-            if (candidate && candidate.trackTitle !== "" && candidate.isPlaying)
-                return candidate;
+            if (candidate && (candidate.isPlaying || candidate.trackTitle !== ""))
+                activeList.push(candidate);
         }
-        return players.length > 0 ? players[players.length - 1] : null;
+        return ArtUrls.pickPlayer(activeList.length > 0 ? activeList : players);
     }
 
     property string lastTitle: ""
@@ -91,7 +92,8 @@ Item {
         lastTitle = title;
         shownTitle = title;
         shownArtist = player.trackArtist || player.identity || "";
-        shownArt = player.trackArtUrl || "";
+        const arts = ArtUrls.artCandidates(player);
+        shownArt = arts.length > 0 ? arts[0] : "";
         active = true;
         hideTimer.restart();
     }
