@@ -633,7 +633,7 @@ PanelWindow {
     DockWindowPreview {
         id: windowPreview
         placement: dock.position
-        windows: windowPreview.opened && windowPreview.app
+        windows: windowPreview.app
             ? dock.windowsFor(windowPreview.app)
             : []
 
@@ -1559,16 +1559,24 @@ PanelWindow {
             return;
         if (countFor(dock.previewPendingApp) <= 0)
             return;
+        const switchedAnchor = windowPreview.opened
+            && windowPreview.anchorItem !== dock.previewPendingAnchor;
+        if (switchedAnchor)
+            windowPreview.close();
         windowPreview.app = dock.previewPendingApp;
         windowPreview.iconSource = dock.previewPendingIcon;
         windowPreview.anchorItem = dock.previewPendingAnchor;
-        windowPreview.open();
+        Qt.callLater(function() {
+            if (!dock.draggingPinned && !appMenu.opened && windowPreview.app)
+                windowPreview.open();
+        });
     }
 
     function closeWindowPreview() {
         previewOpenTimer.stop();
         previewCloseTimer.stop();
         windowPreview.close();
+        windowPreview.app = null;
     }
 
     function focusWindow(winId, app) {

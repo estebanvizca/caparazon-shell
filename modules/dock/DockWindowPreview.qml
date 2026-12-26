@@ -77,6 +77,9 @@ PopupWindow {
         opened = false;
     }
 
+    onBodyWidthChanged: if (opened) anchor.updateAnchor()
+    onBodyHeightChanged: if (opened) anchor.updateAnchor()
+
     visible: opened && anchorItem !== null && windows.length > 0
     color: "transparent"
     grabFocus: false
