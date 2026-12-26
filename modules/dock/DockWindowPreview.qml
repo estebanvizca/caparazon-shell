@@ -6,10 +6,9 @@ import QtQuick.Effects
 import "../../theme"
 import "../icons"
 
-// Vista previa ligera de las ventanas abiertas de una app del dock.
-// No captura vídeo ni miniaturas por PipeWire: pinta tarjetas compactas con
-// icono, título y estado (activa/minimizada) usando los metadatos que ya
-// publica caparazon-wm, y sólo existe en escena mientras está abierta.
+// Vista previa de ventanas abiertas al pasar el ratón por una app del dock.
+// Muestra la ventana real en miniatura (vía PipeWire DMA-BUF en KWin, sólo
+// mientras el globo está abierto) con respaldo limpio si no hay stream.
 PopupWindow {
     id: root
 
@@ -30,17 +29,16 @@ PopupWindow {
     readonly property bool atRight: placement === "right"
     readonly property bool side: atLeft || atRight
 
-    // En dock horizontal con hasta 4 ventanas las tarjetas van en fila;
-    // en dock lateral o con muchas ventanas pasan a columna desplazable.
+    // En dock horizontal hasta 4 ventanas van en fila; en lateral o con muchas
+    // ventanas pasan a columna desplazable.
     readonly property bool horizontalCards: !root.side && root.windows.length <= 4
-    readonly property int cardWidth: root.horizontalCards ? 186 : 244
-    readonly property int cardHeight: root.horizontalCards ? 74 : 58
-    readonly property int cardSpacing: 8
+    readonly property int cardWidth: root.horizontalCards ? 224 : 236
+    readonly property int cardHeight: root.horizontalCards ? 156 : 148
+    readonly property int cardSpacing: 10
     readonly property int pad: 10
-    readonly property int headerHeight: 22
 
-    readonly property int maxBodyWidth: Math.min(790, (screen ? screen.width : 1920) - 64)
-    readonly property int maxBodyHeight: Math.min(360, (screen ? screen.height : 1080) - 160)
+    readonly property int maxBodyWidth: Math.min(960, (screen ? screen.width : 1920) - 48)
+    readonly property int maxBodyHeight: Math.min(540, (screen ? screen.height : 1080) - 140)
 
     readonly property int cardsNaturalWidth: root.horizontalCards
         ? (root.windows.length * root.cardWidth
@@ -53,10 +51,10 @@ PopupWindow {
 
     readonly property int bodyWidth: Math.min(
         root.maxBodyWidth,
-        Math.max(196, root.cardsNaturalWidth + root.pad * 2))
+        Math.max(root.cardWidth + root.pad * 2, root.cardsNaturalWidth + root.pad * 2))
     readonly property int bodyHeight: Math.min(
         root.maxBodyHeight,
-        root.pad * 2 + root.headerHeight + 8 + Math.max(root.cardHeight, root.cardsNaturalHeight))
+        root.pad * 2 + Math.max(root.cardHeight, root.cardsNaturalHeight))
 
     readonly property bool pointerInside: panelHover.hovered
 
@@ -99,20 +97,20 @@ PopupWindow {
         ? PopupAdjustment.SlideY
         : PopupAdjustment.SlideX
 
-    anchor.rect.x: !root.anchorItem
+    anchor.rect.x: (!root.anchorItem
         ? 0
         : root.side
             ? (root.atLeft
                 ? root.anchorItem.width - root.anchorInset
                 : root.anchorInset)
-            : Math.round(root.anchorItem.width / 2)
-    anchor.rect.y: !root.anchorItem
+            : Math.round(root.anchorItem.width / 2)) - ShellLayout.popupAnchorOffsetX(root.screen)
+    anchor.rect.y: (!root.anchorItem
         ? 0
         : root.side
             ? -root.anchorInset
             : (root.atTop
                 ? root.anchorItem.height - root.anchorInset
-                : root.anchorInset)
+                : root.anchorInset)) - ShellLayout.popupAnchorOffsetY(root.screen)
     anchor.rect.width: 1
     anchor.rect.height: 1
 
@@ -155,7 +153,7 @@ PopupWindow {
                 blurMax: 24
                 shadowEnabled: true
                 shadowColor: Theme.shadowColor
-                shadowOpacity: 0.22
+                shadowOpacity: 0.24
                 shadowBlur: 0.34
                 shadowHorizontalOffset: root.side ? (root.atLeft ? 3 : -3) : 0
                 shadowVerticalOffset: root.side ? 0 : (root.atTop ? 3 : -3)
@@ -170,54 +168,10 @@ PopupWindow {
                 border.color: Theme.hairline
             }
 
-            // Cabecera: nombre de la app y contador de ventanas abiertas.
-            RowLayout {
-                id: header
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    topMargin: root.pad
-                    leftMargin: root.pad + 2
-                    rightMargin: root.pad + 2
-                }
-                height: root.headerHeight
-                spacing: 8
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.app && root.app.name ? String(root.app.name) : "Ventanas"
-                    color: Theme.m3OnSurface
-                    font.family: Theme.fontUI
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-
-                Text {
-                    visible: root.windows.length > 1
-                    text: root.windows.length + " ventanas"
-                    color: Theme.textDim
-                    font.family: Theme.fontUI
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                    textFormat: Text.PlainText
-                }
-            }
-
             Flickable {
                 id: flick
-                anchors {
-                    top: header.bottom
-                    topMargin: 8
-                    left: parent.left
-                    right: parent.right
-                    bottom: parent.bottom
-                    leftMargin: root.pad
-                    rightMargin: root.pad
-                    bottomMargin: root.pad
-                }
+                anchors.fill: parent
+                anchors.margins: root.pad
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 contentWidth: root.horizontalCards ? cardsFlow.implicitWidth : width
@@ -252,10 +206,12 @@ PopupWindow {
                             height: root.cardHeight
                             radius: 12
                             color: cardHover.hovered ? Theme.chipHover : Theme.chip
-                            border.width: (card.isActive || cardHover.hovered) ? 1 : 0
+                            border.width: (card.isActive || cardHover.hovered) ? 1.5 : 1
                             border.color: cardHover.hovered
                                 ? Theme.m3Primary
-                                : Qt.alpha(Theme.m3Primary, 0.55)
+                                : (card.isActive
+                                    ? Qt.alpha(Theme.m3Primary, 0.55)
+                                    : Theme.hairline)
 
                             Behavior on color {
                                 ColorAnimation { duration: Theme.durFast }
@@ -278,12 +234,13 @@ PopupWindow {
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 9
-                                spacing: 5
+                                anchors.margins: 8
+                                spacing: 6
 
-                                // Barra superior de la tarjeta: icono, estado y cerrar.
+                                // Cabecera compacta: icono, título en 1 línea y botón cerrar.
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    Layout.preferredHeight: 18
                                     spacing: 6
 
                                     IconImage {
@@ -293,26 +250,14 @@ PopupWindow {
                                         source: root.iconSource
                                     }
 
-                                    Rectangle {
-                                        width: 6
-                                        height: 6
-                                        radius: 3
-                                        color: card.isActive
-                                            ? Theme.m3Primary
-                                            : (card.isMinimized
-                                                ? Theme.textDim
-                                                : Qt.alpha(Theme.m3OnSurface, 0.45))
-                                    }
-
                                     Text {
                                         Layout.fillWidth: true
-                                        text: card.isActive
-                                            ? "Activa"
-                                            : (card.isMinimized ? "Minimizada" : "Abierta")
-                                        color: card.isActive ? Theme.m3Primary : Theme.textDim
+                                        text: card.winTitle
+                                        color: card.isMinimized
+                                            ? Theme.textDim : Theme.m3OnSurface
                                         font.family: Theme.fontUI
-                                        font.pixelSize: 10
-                                        font.weight: Font.Medium
+                                        font.pixelSize: 11
+                                        font.weight: card.isActive ? Font.DemiBold : Font.Medium
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
@@ -356,22 +301,50 @@ PopupWindow {
                                     }
                                 }
 
-                                // Título de la ventana (hasta 2 líneas en horizontal, 1 en lista).
-                                Text {
+                                // Miniatura real de la ventana (PipeWire DMA-BUF en KWin).
+                                ClippingRectangle {
+                                    id: previewFrame
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    text: card.winTitle
-                                    color: card.isMinimized
-                                        ? Theme.textDim : Theme.m3OnSurface
-                                    font.family: Theme.fontUI
-                                    font.pixelSize: 12
-                                    font.weight: card.isActive ? Font.DemiBold : Font.Medium
-                                    wrapMode: root.horizontalCards
-                                        ? Text.Wrap : Text.NoWrap
-                                    maximumLineCount: root.horizontalCards ? 2 : 1
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
-                                    textFormat: Text.PlainText
+                                    radius: 8
+                                    color: Theme.m3SurfaceContainer
+
+                                    Loader {
+                                        id: thumbLoader
+                                        anchors.fill: parent
+                                        active: root.opened && card.winId.length > 0
+                                        source: "DockWindowThumbnail.qml"
+                                        onLoaded: {
+                                            if (item) {
+                                                item.windowUuid = Qt.binding(function() { return card.winId; });
+                                                item.active = Qt.binding(function() { return root.opened; });
+                                            }
+                                        }
+                                    }
+
+                                    // Respaldo mientras conecta el stream o si la app está minimizada sin búfer.
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: 4
+                                        visible: !thumbLoader.item || !thumbLoader.item.streaming
+
+                                        IconImage {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            implicitSize: 28
+                                            source: root.iconSource
+                                            opacity: 0.75
+                                        }
+
+                                        Text {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            visible: card.isMinimized
+                                            text: "Minimizada"
+                                            color: Theme.textDim
+                                            font.family: Theme.fontUI
+                                            font.pixelSize: 10
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
                                 }
                             }
                         }
