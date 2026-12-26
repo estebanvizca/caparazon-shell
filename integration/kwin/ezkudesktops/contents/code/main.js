@@ -144,7 +144,7 @@ function push() {
         callDBus("org.ezku.Desktops", "/Desktops", "org.ezku.Desktops",
             "PushState", JSON.stringify({ current: cur, desktops: list, occupied: occ, active: act,
                                           fullscreen: fullscreen,
-                                          windows: windowAppIds(),
+                                          windows: windowEntries(),
                                           perOutput: perOutput, focusedScreen: focusedScreen,
                                           occupiedPerOutput: occByOutput }));
     } catch (e) { /* demonio aún no corre; reintentará en el próximo cambio */ }
@@ -179,20 +179,35 @@ function deskIds(c) {
     return out;
 }
 
-// appId de cada ventana normal (no dock, no pager, no saltar barra de tareas).
-// Se reusa para escritorio ocupado y para la lista de ventanas abiertas del dock.
-function windowAppIds() {
-    var ids = [];
+// Metadatos ligeros de cada ventana normal (no dock, no pager, no saltar barra
+// de tareas). Se usa para el conteo del dock y la vista previa al pasar el ratón.
+function windowEntries() {
+    var out = [];
     var list = windowList();
+    var aw = null;
+    try { aw = workspace.activeWindow; } catch (e) {}
     for (var j = 0; j < list.length; j++) {
         var c = list[j];
         try {
             if (!c || c.deleted || !c.normalWindow || c.skipTaskbar) { continue; }
         } catch (e) { continue; }
         var appId = String(c.desktopFileName || c.resourceClass || c.resourceName || "");
-        if (appId) { ids.push(appId); }
+        if (!appId) { continue; }
+        var wid = "";
+        try { wid = String(c.internalId || ""); } catch (eId) {}
+        var caption = "";
+        try { caption = String(c.caption || ""); } catch (eCap) {}
+        var min = false;
+        try { min = c.minimized === true; } catch (eMin) {}
+        out.push({
+            id: wid,
+            appId: appId,
+            title: caption.slice(0, 180),
+            minimized: min,
+            active: (aw !== null && aw === c)
+        });
     }
-    return ids;
+    return out;
 }
 
 function watchClient(c) {
@@ -221,9 +236,14 @@ function watchClient(c) {
         }
     } catch (e) {}
     try {
+        if (c.minimizedChanged && c.minimizedChanged.connect) { c.minimizedChanged.connect(push); }
+    } catch (e) {}
+    try {
         if (c.captionChanged && c.captionChanged.connect) {
             c.captionChanged.connect(function () {
-                try { if (workspace.activeWindow === c) { push(); } } catch (e) {}
+                try {
+                    if (workspace.activeWindow === c || (c.normalWindow && !c.skipTaskbar)) { push(); }
+                } catch (e) {}
             });
         }
     } catch (e) {}

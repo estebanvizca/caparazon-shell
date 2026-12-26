@@ -605,6 +605,7 @@ def windows_state_kwin() -> dict[str, Any]:
     title = ""
     app_ids: list[str] = []
     fullscreen = False
+    window_items: list[dict[str, Any]] = []
     try:
         with open(windows_cache_path(), encoding="utf-8") as fh:
             data = json.load(fh)
@@ -623,17 +624,33 @@ def windows_state_kwin() -> dict[str, Any]:
             for w in windows:
                 if isinstance(w, dict):
                     cid = str(w.get("class") or w.get("appId") or "")
+                    if cid:
+                        app_ids.append(cid)
+                        window_items.append(
+                            {
+                                "id": str(w.get("id") or w.get("uuid") or ""),
+                                "appId": cid,
+                                "title": str(w.get("title") or w.get("caption") or ""),
+                                "minimized": bool(w.get("minimized", False)),
+                                "active": bool(w.get("active", False)),
+                            }
+                        )
                 elif isinstance(w, str):
                     cid = w
-                else:
-                    continue
-                # Sin deduplicar: el dock cuenta ventanas, no apps distintas.
-                if cid:
-                    app_ids.append(cid)
+                    # Sin deduplicar: el dock cuenta ventanas, no apps distintas.
+                    if cid:
+                        app_ids.append(cid)
     except (OSError, ValueError):
         fullscreen = False
-    return {"appId": app_id, "title": title, "appIds": app_ids,
-            "fullscreen": fullscreen}
+    result: dict[str, Any] = {
+        "appId": app_id,
+        "title": title,
+        "appIds": app_ids,
+        "fullscreen": fullscreen,
+    }
+    if window_items:
+        result["windows"] = window_items
+    return result
 
 
 def windows_state_niri() -> dict[str, Any]:
@@ -653,6 +670,7 @@ def windows_state_niri() -> dict[str, Any]:
         pass
     app_ids: list[str] = []
     fullscreen = False
+    window_items: list[dict[str, Any]] = []
     try:
         rows = json.loads(wins.stdout)
         if isinstance(rows, list):
@@ -665,10 +683,26 @@ def windows_state_niri() -> dict[str, Any]:
                 # Sin deduplicar: el dock cuenta ventanas, no apps distintas.
                 if cid:
                     app_ids.append(cid)
+                    window_items.append(
+                        {
+                            "id": str(w.get("id") if w.get("id") is not None else ""),
+                            "appId": cid,
+                            "title": str(w.get("title") or ""),
+                            "minimized": False,
+                            "active": bool(w.get("is_focused", False)),
+                        }
+                    )
     except json.JSONDecodeError:
         pass
-    return {"appId": app_id, "title": title, "appIds": app_ids,
-            "fullscreen": fullscreen}
+    result: dict[str, Any] = {
+        "appId": app_id,
+        "title": title,
+        "appIds": app_ids,
+        "fullscreen": fullscreen,
+    }
+    if window_items:
+        result["windows"] = window_items
+    return result
 
 
 def windows_state() -> dict[str, Any]:
@@ -881,6 +915,86 @@ def window_action(active: str, candidates: list[str]) -> int:
     if detect_compositor() == "niri":
         return window_action_niri(active, candidates)
     return window_action_kwin(active, candidates)
+
+
+def _run_kwin_window_id_script(window_id: str, action: str) -> int:
+    """Ejecuta focus o close sobre una ventana concreta de KWin por internalId."""
+    if not window_id or not re.fullmatch(r"[A-Za-z0-9{}_-]+", window_id):
+        return 1
+    gdbus = shutil.which("gdbus")
+    if not gdbus:
+        return 1
+    if action == "close":
+        body = "w.closeWindow();"
+    else:
+        body = (
+            "if (w.desktops && w.desktops.length > 0 && !w.onAllDesktops) {"
+            " workspace.currentDesktop = w.desktops[0]; }"
+            " w.minimized = false; workspace.activeWindow = w;"
+        )
+    js = (
+        f"const targetId = {json.dumps(window_id)};\n"
+        "const list = workspace.windowList ? workspace.windowList() : [];\n"
+        "for (let i = 0; i < list.length; ++i) {\n"
+        "  const w = list[i];\n"
+        "  if (!w || w.deleted) continue;\n"
+        "  if (String(w.internalId || '') === targetId) {\n"
+        f"    {body}\n"
+        "    break;\n"
+        "  }\n"
+        "}\n"
+    )
+    script_name = f"caparazon-window-{action}"
+    tmp = os.path.join(
+        os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
+        f"{script_name}-{os.getpid()}.js",
+    )
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(js)
+        for method, args in (
+            ("unloadScript", [script_name]),
+            ("loadScript", [tmp, script_name]),
+            ("start", []),
+        ):
+            run(
+                [
+                    gdbus,
+                    "call",
+                    "--session",
+                    "--dest",
+                    BUS_KWIN,
+                    "--object-path",
+                    "/Scripting",
+                    "--method",
+                    f"org.kde.kwin.Scripting.{method}",
+                    *args,
+                ]
+            )
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    return 0
+
+
+def window_focus(window_id: str) -> int:
+    if detect_compositor() == "niri":
+        niri = shutil.which("niri")
+        if not niri or not window_id:
+            return 1
+        return run([niri, "msg", "action", "focus-window", "--id", window_id]).returncode
+    return _run_kwin_window_id_script(window_id, "focus")
+
+
+def window_close(window_id: str) -> int:
+    if detect_compositor() == "niri":
+        niri = shutil.which("niri")
+        if not niri or not window_id:
+            return 1
+        return run([niri, "msg", "action", "close-window", "--id", window_id]).returncode
+    return _run_kwin_window_id_script(window_id, "close")
 
 
 # --- sesión ------------------------------------------------------------------
@@ -5275,6 +5389,16 @@ def main(argv: list[str] | None = None) -> int:
         active = rest[0]
         candidates = rest[1:]
         return window_action(active, candidates)
+    if cmd == "focus-window":
+        if len(rest) < 1:
+            sys.stderr.write("uso: caparazon-wm focus-window <id>\n")
+            return 2
+        return window_focus(rest[0])
+    if cmd == "close-window":
+        if len(rest) < 1:
+            sys.stderr.write("uso: caparazon-wm close-window <id>\n")
+            return 2
+        return window_close(rest[0])
     if cmd == "workspace-switch":
         if len(rest) < 1:
             sys.stderr.write("uso: caparazon-wm workspace-switch <indice-1-based>\n")

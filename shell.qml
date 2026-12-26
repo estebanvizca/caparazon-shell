@@ -765,6 +765,7 @@ ShellRoot {
             position: ShellLayout.effectiveDockPosition
             activeAppId: activeWindowService.appId
             windowAppIds: activeWindowService.windowAppIds
+            windows: activeWindowService.windows
             trayMenuState: shellRoot.trayMenuState
             secondMenuState: shellRoot.secondMenuState
         }

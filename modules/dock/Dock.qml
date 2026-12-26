@@ -17,6 +17,7 @@ PanelWindow {
     required property var modelData
     property string activeAppId: ""
     property var windowAppIds: []
+    property var windows: []
     property var trayMenuState: null
     property var secondMenuState: null
 
@@ -192,6 +193,20 @@ PanelWindow {
         ]
     }
 
+    Process {
+        id: focusWindowProcess
+        running: false
+        property string windowId: ""
+        command: ["caparazon-wm", "focus-window", focusWindowProcess.windowId]
+    }
+
+    Process {
+        id: closeWindowProcess
+        running: false
+        property string windowId: ""
+        command: ["caparazon-wm", "close-window", closeWindowProcess.windowId]
+    }
+
     // Largo del contenido por su eje: la fila de siempre o la columna nueva.
     // En horizontal se usa el ancho real de la tarjeta de música, no su
     // implícito: al crecer al hover, el cristal la acompaña fotograma a
@@ -350,15 +365,22 @@ PanelWindow {
                     pinnedCount: dock.pinnedApps.length
                     slotShift: modelData.pinned === true
                         ? dock.shiftForPinned(index) : 0
-                    suppressTooltip: dock.draggingPinned || appMenu.opened
+                    suppressTooltip: dock.draggingPinned || appMenu.opened || dock.countFor(modelData) > 0
                     onActivated: function(newInstance) {
+                        dock.closeWindowPreview();
                         appMenu.close();
                         dock.launch(modelData, newInstance);
                     }
                     onMenuRequested: function(anchor) {
+                        dock.closeWindowPreview();
                         dock.openAppMenu(modelData, anchor);
                     }
+                    onHoverEntered: function(anchor, iconSrc) {
+                        dock.handleAppHoverEntered(modelData, anchor, iconSrc);
+                    }
+                    onHoverExited: dock.handleAppHoverExited(modelData)
                     onDragStarted: {
+                        dock.closeWindowPreview();
                         appMenu.close();
                         dock.dragSourceIndex = index;
                         dock.dragTargetIndex = index;
@@ -394,15 +416,22 @@ PanelWindow {
                     pinnedCount: dock.pinnedApps.length
                     slotShift: modelData.pinned === true
                         ? dock.shiftForPinned(index) : 0
-                    suppressTooltip: dock.draggingPinned || appMenu.opened
+                    suppressTooltip: dock.draggingPinned || appMenu.opened || dock.countFor(modelData) > 0
                     onActivated: function(newInstance) {
+                        dock.closeWindowPreview();
                         appMenu.close();
                         dock.launch(modelData, newInstance);
                     }
                     onMenuRequested: function(anchor) {
+                        dock.closeWindowPreview();
                         dock.openAppMenu(modelData, anchor);
                     }
+                    onHoverEntered: function(anchor, iconSrc) {
+                        dock.handleAppHoverEntered(modelData, anchor, iconSrc);
+                    }
+                    onHoverExited: dock.handleAppHoverExited(modelData)
                     onDragStarted: {
+                        dock.closeWindowPreview();
                         appMenu.close();
                         dock.dragSourceIndex = index;
                         dock.dragTargetIndex = index;
@@ -443,7 +472,7 @@ PanelWindow {
     property int dragSourceIndex: -1
     property int dragTargetIndex: -1
     readonly property bool draggingPinned: dock.dragSourceIndex >= 0
-    readonly property bool menuOpen: appMenu.opened || dock.draggingPinned || FloatingMenus.active !== null || secondMenuState.opened
+    readonly property bool menuOpen: appMenu.opened || windowPreview.opened || dock.draggingPinned || FloatingMenus.active !== null || secondMenuState.opened
 
     // En columna los controles ya no despliegan la tarjeta hacia abajo:
     // salen en un popup hacia el interior, con el fondo de la carátula.
@@ -578,6 +607,44 @@ PanelWindow {
         onMovePrevRequested: dock.movePinnedBy(appMenu.app, -1)
         onMoveNextRequested: dock.movePinnedBy(appMenu.app, 1)
         onNewWindowRequested: dock.launch(appMenu.app, true)
+    }
+
+    property var previewPendingApp: null
+    property Item previewPendingAnchor: null
+    property string previewPendingIcon: ""
+
+    Timer {
+        id: previewOpenTimer
+        interval: 280
+        repeat: false
+        onTriggered: dock.showPendingPreview()
+    }
+
+    Timer {
+        id: previewCloseTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (!windowPreview.pointerInside)
+                windowPreview.close();
+        }
+    }
+
+    DockWindowPreview {
+        id: windowPreview
+        placement: dock.position
+        windows: windowPreview.opened && windowPreview.app
+            ? dock.windowsFor(windowPreview.app)
+            : []
+
+        onWindowSelected: function(winId) {
+            dock.focusWindow(winId, windowPreview.app);
+        }
+        onWindowCloseRequested: function(winId) {
+            dock.closeWindow(winId);
+        }
+        onPointerEntered: previewCloseTimer.stop()
+        onPointerExited: previewCloseTimer.restart()
     }
 
     property real reveal: 0
@@ -1433,6 +1500,104 @@ PanelWindow {
                 ++count;
         }
         return count;
+    }
+
+    function windowsFor(app) {
+        if (!app)
+            return [];
+        const result = [];
+        const list = dock.windows || [];
+        for (let i = 0; i < list.length; ++i) {
+            const w = list[i];
+            if (w && matchesApp(app, w.appId))
+                result.push(w);
+        }
+        if (result.length === 0) {
+            const n = countFor(app);
+            for (let i = 0; i < n; ++i) {
+                result.push({
+                    id: "",
+                    appId: appId(app),
+                    title: app.name || displayName(appId(app)),
+                    minimized: false,
+                    active: isFocused(app) && i === 0
+                });
+            }
+        }
+        return result;
+    }
+
+    function handleAppHoverEntered(app, anchor, iconSrc) {
+        if (!app || !anchor || dock.draggingPinned || appMenu.opened
+                || countFor(app) <= 0) {
+            previewOpenTimer.stop();
+            if (windowPreview.opened)
+                previewCloseTimer.restart();
+            return;
+        }
+        previewCloseTimer.stop();
+        dock.previewPendingApp = app;
+        dock.previewPendingAnchor = anchor;
+        dock.previewPendingIcon = iconSrc || "";
+        if (windowPreview.opened) {
+            dock.showPendingPreview();
+            return;
+        }
+        previewOpenTimer.restart();
+    }
+
+    function handleAppHoverExited(app) {
+        if (dock.previewPendingApp === app)
+            previewOpenTimer.stop();
+        if (windowPreview.opened && !windowPreview.pointerInside)
+            previewCloseTimer.restart();
+    }
+
+    function showPendingPreview() {
+        if (dock.draggingPinned || appMenu.opened
+                || !dock.previewPendingApp || !dock.previewPendingAnchor)
+            return;
+        if (countFor(dock.previewPendingApp) <= 0)
+            return;
+        windowPreview.app = dock.previewPendingApp;
+        windowPreview.iconSource = dock.previewPendingIcon;
+        windowPreview.anchorItem = dock.previewPendingAnchor;
+        windowPreview.open();
+    }
+
+    function closeWindowPreview() {
+        previewOpenTimer.stop();
+        previewCloseTimer.stop();
+        windowPreview.close();
+    }
+
+    function focusWindow(winId, app) {
+        const cleanId = String(winId || "").trim();
+        if (!cleanId) {
+            if (app)
+                activateApp(app);
+            return;
+        }
+        focusWindowProcess.windowId = cleanId;
+        if (focusWindowProcess.running) {
+            focusWindowProcess.running = false;
+            Qt.callLater(function() { focusWindowProcess.running = true; });
+            return;
+        }
+        focusWindowProcess.running = true;
+    }
+
+    function closeWindow(winId) {
+        const cleanId = String(winId || "").trim();
+        if (!cleanId)
+            return;
+        closeWindowProcess.windowId = cleanId;
+        if (closeWindowProcess.running) {
+            closeWindowProcess.running = false;
+            Qt.callLater(function() { closeWindowProcess.running = true; });
+            return;
+        }
+        closeWindowProcess.running = true;
     }
 
     function isFocused(app) {

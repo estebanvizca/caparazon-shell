@@ -12,6 +12,7 @@ Item {
     property string appId: ""
     property string title: ""
     property var windowAppIds: []
+    property var windows: []
 
     function applyState(doc) {
         if (!doc || typeof doc !== "object")
@@ -24,6 +25,7 @@ Item {
             root.windowAppIds = doc.appIds;
         if (typeof doc.fullscreen === "boolean")
             GameMode.fullscreen = doc.fullscreen;
+        root.windows = Array.isArray(doc.windows) ? doc.windows : [];
     }
 
     Process {

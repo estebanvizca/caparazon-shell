@@ -44,6 +44,8 @@ Item {
 
     signal activated(bool newInstance)
     signal menuRequested(var anchorItem)
+    signal hoverEntered(var anchorItem, string iconSource)
+    signal hoverExited()
     signal dragStarted()
     signal dragMoved(int targetIndex)
     signal dragFinished(int fromIndex, int toIndex)
@@ -362,15 +364,6 @@ function iconSourceFromCandidates() {
         }
     }
 
-    IconTooltip {
-        targetItem: root
-        text: root.app && root.app.name ? String(root.app.name) : ""
-        hovered: hover.hovered
-        suppressed: root.dragging || root.suppressTooltip
-        placement: root.placement
-        edgeOffset: 0
-    }
-
     HoverHandler {
         id: hover
         cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
@@ -379,15 +372,19 @@ function iconSourceFromCandidates() {
             if (hovered && !root.dragging) {
                 resetTilt.stop();
                 hoverWobble.restart();
-                if (root.tipText !== "")
+                if (root.tipText !== "" && !root.suppressTooltip)
                     tipTimer.restart();
+                root.hoverEntered(root, root.iconSource);
             } else {
                 hoverWobble.stop();
                 resetTilt.start();
                 root.hideTip();
+                root.hoverExited();
             }
         }
     }
+
+    onSuppressTooltipChanged: if (root.suppressTooltip) root.hideTip()
 
     // Nombre de la app al pasar el puntero, igual que los iconitos
     // extra: mismo estilo, mismo aire y mismo retraso ligero.
@@ -404,13 +401,13 @@ function iconSourceFromCandidates() {
         id: tipTimer
         interval: 900
         onTriggered: {
-            if (hover.hovered && root.tipText !== "")
+            if (hover.hovered && !root.dragging && !root.suppressTooltip && root.tipText !== "")
                 root.tipVisible = true;
         }
     }
 
     Loader {
-        active: root.tipVisible && root.tipText !== ""
+        active: root.tipVisible && root.tipText !== "" && !root.dragging && !root.suppressTooltip
         sourceComponent: PopupWindow {
             id: tipPopup
 
